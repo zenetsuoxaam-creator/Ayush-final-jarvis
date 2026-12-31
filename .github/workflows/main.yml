@@ -2,20 +2,19 @@ name: Build Jarvis APK
 
 on:
   workflow_dispatch:
+  release:
+    types: [published]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Download ZIP from latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p jarvis_src
+          mkdir -p jarvis_src downloads
           gh release download --pattern "*.zip" --dir ./downloads
           ZIP_FILE=$(ls ./downloads/*.zip | head -n 1)
           unzip -q "$ZIP_FILE" -d jarvis_src
@@ -26,14 +25,17 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Find Gradle project and Build APK
+      - name: Find Gradle project, download voice files, build APK
         run: |
-          GRADLE_DIR=$(find jarvis_src -name "build.gradle" -o -name "build.gradle.kts" | head -n 1 | xargs dirname)
+          GRADLE_DIR=$(find jarvis_src -name "build.gradle" -o -name "build.gradle.kts" | grep -v "/app/" | head -n 1 | xargs dirname)
           if [ -z "$GRADLE_DIR" ]; then
             echo "Error: Gradle project nahi mila zip ke andar!"
             exit 1
           fi
           cd "$GRADLE_DIR"
+          if [ -f "get_piper_offline.sh" ]; then
+            bash get_piper_offline.sh
+          fi
           if [ -f "gradlew" ]; then
             chmod +x gradlew
             ./gradlew assembleDebug --no-daemon
