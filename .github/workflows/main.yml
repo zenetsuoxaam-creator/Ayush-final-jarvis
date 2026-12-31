@@ -15,7 +15,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p jarvis_src downloads
-          gh release download --pattern "*.zip" --dir ./downloads
+          gh release download --repo "${{ github.repository }}" --pattern "*.zip" --dir ./downloads
           ZIP_FILE=$(ls ./downloads/*.zip | head -n 1)
           unzip -q "$ZIP_FILE" -d jarvis_src
 
