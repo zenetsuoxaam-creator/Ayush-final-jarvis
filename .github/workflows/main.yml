@@ -19,6 +19,19 @@ jobs:
           ZIP_FILE=$(ls ./downloads/*.zip | head -n 1)
           unzip -q "$ZIP_FILE" -d jarvis_src
 
+      - name: Patch known missing imports
+        run: |
+          CALLFILE=$(find jarvis_src -name "JarvisInCallService.kt" | head -n1)
+          if [ -n "$CALLFILE" ] && ! grep -q "import android.telecom.CallAudioState" "$CALLFILE"; then
+            sed -i '/^import android.telecom.Call$/a import android.telecom.CallAudioState' "$CALLFILE"
+            echo "Patched $CALLFILE"
+          fi
+          BTFILE=$(find jarvis_src -name "BtRemoteActivity.kt" | head -n1)
+          if [ -n "$BTFILE" ] && ! grep -q "import android.bluetooth.BluetoothClass" "$BTFILE"; then
+            sed -i '/^import android.bluetooth.BluetoothAdapter$/a import android.bluetooth.BluetoothClass' "$BTFILE"
+            echo "Patched $BTFILE"
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
