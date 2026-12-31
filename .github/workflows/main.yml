@@ -19,53 +19,32 @@ jobs:
           ZIP_FILE=$(ls ./downloads/*.zip | head -n 1)
           unzip -q "$ZIP_FILE" -d jarvis_src
 
-      - name: Patch known missing imports and Kotlin syntax
+      - name: Patch known missing imports and Kotlin errors
         run: |
+          # 1. JarvisInCallService.kt import fix
           CALLFILE=$(find jarvis_src -name "JarvisInCallService.kt" | head -n1)
           if [ -n "$CALLFILE" ] && ! grep -q "import android.telecom.CallAudioState" "$CALLFILE"; then
             sed -i '/^import android.telecom.Call$/a import android.telecom.CallAudioState' "$CALLFILE"
             echo "Patched $CALLFILE"
           fi
 
+          # 2. BtRemoteActivity.kt import + HID constants fix (K_T, GUI, K_ENTER)
           BTFILE=$(find jarvis_src -name "BtRemoteActivity.kt" | head -n1)
-          if [ -n "$BTFILE" ] && ! grep -q "import android.bluetooth.BluetoothClass" "$BTFILE"; then
-            sed -i '/^import android.bluetooth.BluetoothAdapter$/a import android.bluetooth.BluetoothClass' "$BTFILE"
+          if [ -n "$BTFILE" ]; then
+            if ! grep -q "import android.bluetooth.BluetoothClass" "$BTFILE"; then
+              sed -i '/^import android.bluetooth.BluetoothAdapter$/a import android.bluetooth.BluetoothClass' "$BTFILE"
+            fi
+            sed -i 's/BtHid\.key(K_T, GUI)/BtHid.key(0x17, 0x08)/g' "$BTFILE"
+            sed -i 's/BtHid\.key(K_ENTER)/BtHid.key(0x28)/g' "$BTFILE"
             echo "Patched $BTFILE"
           fi
 
-          python3 - <<'PY'
-          import glob, os, re
-
-          # 1. Fix Experts.kt RegexOption 'or' -> setOf(...)
-          exp_files = glob.glob("jarvis_src/**/Experts.kt", recursive=True)
-          for path in exp_files:
-              with open(path, "r", encoding="utf-8") as f:
-                  code = f.read()
-              new_code = re.sub(
-                  r'(RegexOption\.\w+)\s+or\s+(RegexOption\.\w+)',
-                  r'setOf(\1, \2)',
-                  code
-              )
-              if new_code != code:
-                  with open(path, "w", encoding="utf-8") as f:
-                      f.write(new_code)
-                  print(f"Patched RegexOption 'or' in {path}")
-              else:
-                  print(f"No standard RegexOption 'or' pattern matched in {path}. Lines 155-190:")
-                  lines = code.splitlines()
-                  for i in range(154, min(190, len(lines))):
-                      print(f"{i+1}: {lines[i]}")
-
-          # 2. Check BtRemoteActivity.kt for K_T, GUI, K_ENTER definitions across project
-          bt_files = glob.glob("jarvis_src/**/BtRemoteActivity.kt", recursive=True)
-          if bt_files:
-              bt_path = bt_files[0]
-              with open(bt_path, "r", encoding="utf-8") as f:
-                  bt_lines = f.read().splitlines()
-              print(f"BtRemoteActivity.kt lines 405-425:")
-              for i in range(404, min(425, len(bt_lines))):
-                  print(f"{i+1}: {bt_lines[i]}")
-          PY
+          # 3. Experts.kt RegexOption 'or' -> setOf(...) fix
+          EXPFILE=$(find jarvis_src -name "Experts.kt" | head -n1)
+          if [ -n "$EXPFILE" ]; then
+            sed -i 's/RegexOption\.IGNORE_CASE or RegexOption\.DOT_MATCHES_ALL/setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)/g' "$EXPFILE"
+            echo "Patched $EXPFILE"
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
